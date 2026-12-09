@@ -620,6 +620,7 @@ namespace AdvancedLoader
         }
 
         public bool DockButtonsBelow => true;
+        public bool DockGrowsDown => true;
 
         public bool CanOpen => OpenMode != null && !(InStudio && SelectedPath == null);
 

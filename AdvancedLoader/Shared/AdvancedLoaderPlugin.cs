@@ -32,7 +32,7 @@ namespace AdvancedLoader
     {
         public const string GUID = "com.aktymel.advancedloader";
         public const string PluginName = "Advanced Loader";
-        public const string Version = "2.1.0";
+        public const string Version = "2.1.1";
 
         internal static AdvancedLoaderPlugin Instance;
         internal static new ManualLogSource Logger;

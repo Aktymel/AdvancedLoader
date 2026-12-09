@@ -429,11 +429,14 @@ namespace AdvancedLoader
                     GuiTheme.End();
                     return;
                 }
+                var growsDown = _panels.DockGrowsDown;
+                var full = Mathf.Min(screenBottom, _fixedHeight + _contentHeight + 1);
                 var height = Mathf.Max(dockRect.height, _neededHeight);
-                if (_dockHovered) height = Mathf.Max(height, Mathf.Min(screenBottom, _fixedHeight + _contentHeight + 1), _hoverHeight);
+                if (growsDown && !_panels.InStudio) height = Mathf.Max(height, Mathf.Min(full, screenBottom - dockRect.y));
+                if (_dockHovered) height = Mathf.Max(height, full, _hoverHeight);
                 _hoverHeight = _dockHovered ? height : 0;
                 var width = Mathf.Max(dockRect.width, _neededWidth);
-                var bottom = _panels.InStudio ? screenBottom : Mathf.Min(dockRect.yMax, screenBottom);
+                var bottom = growsDown ? screenBottom : Mathf.Min(dockRect.yMax, screenBottom);
                 var rect = new Rect(Mathf.Max(0, dockRect.xMax - width), Mathf.Max(0, Mathf.Min(dockRect.y, bottom - height)), width, height);
                 _shownRect = rect;
                 _buttonsBelow = _panels.DockButtonsBelow;
