@@ -32,7 +32,7 @@ namespace AdvancedLoader
     {
         public const string GUID = "com.aktymel.advancedloader";
         public const string PluginName = "Advanced Loader";
-        public const string Version = "2.0.0";
+        public const string Version = "2.1.0";
 
         internal static AdvancedLoaderPlugin Instance;
         internal static new ManualLogSource Logger;
@@ -55,6 +55,9 @@ namespace AdvancedLoader
             if (MaterialEditorPresence.Available) MaterialEditorBridge.Patch(harmony);
             NativeLoadPanels.Patch(harmony);
             UncensorBridge.Patch(harmony);
+#if DEBUG && (KKS || KK)
+            BreastWatch.Patch(harmony);
+#endif
             MakerAPI.MakerExiting += (sender, e) =>
             {
                 _window.Reset();

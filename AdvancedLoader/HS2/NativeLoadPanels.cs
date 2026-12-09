@@ -76,7 +76,7 @@ namespace AdvancedLoader
             var info = outfits ? StudioOutfitPanel.Selected : StudioCharaPanel.Selected;
             SelectedPath = info?.file;
             SelectedName = info?.name;
-            UpdateStudioDock(outfits ? OutfitListButtons(StudioOutfitPanel.LoadButton) : CharaListButtons(StudioCharaPanel.LoadButton), outfits ? null : StudioCharaPanel.CardImage);
+            UpdateStudioDock(outfits ? OutfitListButtons(StudioOutfitPanel.LoadButton) : CharaListButtons(StudioCharaPanel.LoadButton));
             return true;
         }
 
@@ -110,7 +110,7 @@ namespace AdvancedLoader
         }
 
         // Under the list, over the game's buttons and the free space below them
-        private void UpdateStudioDock(Button[] buttons, Component card)
+        private void UpdateStudioDock(Button[] buttons)
         {
             if (!Settings.DockInStudio.Value) buttons = null;
             var same = SameButtons(buttons);
@@ -136,10 +136,7 @@ namespace AdvancedLoader
             }
             var a = area.Value;
             var width = Mathf.Max(a.width, Screen.height * 0.5f);
-            // The character list lines up with its card picture; otherwise right of BrowserFolders' folder window, which sits under the list
-            var x = card != null && card.gameObject.activeInHierarchy ? ScreenRect((RectTransform)card.transform).xMin + 5
-                : Chainloader.PluginInfos.ContainsKey(BrowserFoldersGUID) ? Mathf.Max(a.xMin, StudioOutfitPanel.FolderWindow.xMax + Gap) : a.xMin;
-            var left = Mathf.Max(4, Mathf.Min(x, Screen.width - width - 4));
+            var left = Mathf.Max(4, Mathf.Min(a.xMin, Screen.width - width - 4));
             var height = Mathf.Clamp(Screen.height - a.yMin - 8, 160, Screen.height * 0.32f);
             DockRect = new Rect(left, a.yMin, width, height);
         }
@@ -232,7 +229,7 @@ namespace AdvancedLoader
                 if (!UpdateStudio())
                 {
                     UpdateFreeH();
-                    UpdateStudioDock(null, null);
+                    UpdateStudioDock(null);
                 }
                 return;
             }
@@ -372,10 +369,19 @@ namespace AdvancedLoader
                 bottom = Mathf.Max(bottom, window.yMax - 6);
             }
             // The game's window is narrow, so the panel also takes the free space left of it
-            var left = Mathf.Max(0, Mathf.Min(a.xMin, right - Screen.height * 0.52f));
-            bottom = Mathf.Max(bottom, top + Screen.height * 0.2f);
-            return Rect.MinMaxRect(left, top, right, Mathf.Min(bottom, Screen.height - 4));
+            var left = Mathf.Max(0, Mathf.Min(a.xMin, right - ScreenHeight * 0.52f));
+            bottom = Mathf.Min(Mathf.Max(bottom, top + ScreenHeight * 0.2f), ScreenHeight - 4);
+            if (TooShort(top, bottom)) return null;
+            return Rect.MinMaxRect(left, top, right, bottom);
         }
+
+        // Not Screen.height: the IMGUI scaling patcher changes it
+        private static float ScreenHeight = Screen.height;
+
+        public float DockScreenHeight => ScreenHeight;
+
+        private static bool TooShort(float top, float bottom) => bottom - top < ScreenHeight * 0.09f;
+
 
         private void SetNativeHidden(bool hide)
         {
@@ -418,6 +424,7 @@ namespace AdvancedLoader
             if (canvas != null) canvas = canvas.rootCanvas;
             var cam = canvas == null || canvas.renderMode == RenderMode.ScreenSpaceOverlay ? null : canvas.worldCamera;
             var height = canvas == null ? Screen.height : canvas.pixelRect.height;
+            ScreenHeight = height;
             rt.GetWorldCorners(Corners);
             var min = RectTransformUtility.WorldToScreenPoint(cam, Corners[0]);
             var max = RectTransformUtility.WorldToScreenPoint(cam, Corners[2]);

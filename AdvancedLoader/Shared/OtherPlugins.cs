@@ -31,10 +31,10 @@ namespace AdvancedLoader
             public readonly Dictionary<MakerLoadToggle, bool> Toggles = new Dictionary<MakerLoadToggle, bool>();
         }
 
-        // Handled by the window; old ABMX is listed like any plugin
+        // Handled by the window; old ABMX and Material Editor are listed like any plugin
         private static IEnumerable<string> HandledPlugins()
         {
-            yield return Dependencies.MaterialEditor.GUID;
+            if (MaterialEditorPresence.Available) yield return Dependencies.MaterialEditor.GUID;
             if (AbmxPresence.Available) yield return Dependencies.Abmx.GUID;
             yield return Dependencies.MoreAccessories.GUID;
             if (AccessoryGroups.Available) yield return AccessoryGroups.GUID;
@@ -98,12 +98,12 @@ namespace AdvancedLoader
             return state;
         }
 
-        // Follows Body > Breast
-        private const string PushupGUID = "com.deathweasel.bepinex.pushup";
+        // Follows Body > Breast and Nipples
+        public const string PushupGUID = "com.deathweasel.bepinex.pushup";
 
         public static bool Loads(LoadOptions options, CardData card, Entry entry)
         {
-            if (entry.Id == PushupGUID) return options.Body && (options.BodyParts & BodyPart.Breast) != 0;
+            if (entry.Id == PushupGUID) return options.Body && (options.BodyParts & (BodyPart.Breast | BodyPart.Nipples)) != 0;
             return (OnCard(card, entry) || _onCharacter.Contains(entry.Id)) && options.OtherPlugins.TryGetValue(entry.Id, out var load) && load;
         }
 

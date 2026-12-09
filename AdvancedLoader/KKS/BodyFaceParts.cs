@@ -22,7 +22,8 @@ namespace AdvancedLoader
         Paint = 1 << 9,
         // ABMX bones outside maker categories
         OtherBones = 1 << 10,
-        All = (1 << 11) - 1
+        Nipples = 1 << 11,
+        All = (1 << 12) - 1
     }
 
     [Flags]
@@ -111,8 +112,10 @@ namespace AdvancedLoader
         {
             new Part<BodyPart> { Flag = BodyPart.Overall, Name = "Overall", MakerCategories = new[] { "tglAll" }, ShapeIndices = new[] { 0, 1 },
                 Properties = new[] { "skinId", "detailId", "detailPower", "skinMainColor", "skinSubColor", "skinGlossPower", "drawAddLine", "typeBone" } },
-            new Part<BodyPart> { Flag = BodyPart.Breast, Name = "Breast", MakerCategories = new[] { "tglBreast", "tglBreast2ABM", "tglNipplesABM" }, ShapeIndices = Range(4, 13),
-                Properties = new[] { "bustSoftness", "bustWeight", "areolaSize", "nipId", "nipColor", "nipGlossPower" } },
+            new Part<BodyPart> { Flag = BodyPart.Breast, Name = "Breast", MakerCategories = new[] { "tglBreast", "tglBreast2ABM" }, ShapeIndices = Range(4, 10),
+                Properties = new[] { "bustSoftness", "bustWeight" } },
+            new Part<BodyPart> { Flag = BodyPart.Nipples, Name = "Nipples", MakerCategories = new[] { "tglNipplesABM" }, ShapeIndices = Range(11, 13),
+                Properties = new[] { "areolaSize", "nipId", "nipColor", "nipGlossPower" } },
             new Part<BodyPart> { Flag = BodyPart.Upper, Name = "Upper body", MakerCategories = new[] { "tglUpper", "tglUpper2ABM" }, ShapeIndices = new[] { 2, 3, 14, 15, 16, 17, 18, 19 } },
             new Part<BodyPart> { Flag = BodyPart.Lower, Name = "Lower body", MakerCategories = new[] { "tglLower", "tglLower2ABM", "tglGenitalsABM" }, ShapeIndices = Range(20, 27) },
             new Part<BodyPart> { Flag = BodyPart.Arm, Name = "Arms", MakerCategories = new[] { "tglArm", "tglArm2ABM", "tglForearmsABM", "tglHandsABM" }, ShapeIndices = Range(37, 43) },
@@ -163,6 +166,9 @@ namespace AdvancedLoader
 
         public static FacePart FacePartForCategory(string subCategory) =>
             FaceParts.FirstOrDefault(x => x.MakerCategories.Contains(subCategory))?.Flag ?? FacePart.OtherBones;
+
+        public static string DescribeBreast(ChaFileBody body) => body == null ? "none" :
+            $"[{string.Join(", ", Range(4, 13).Select(i => body.shapeValueBody[i].ToString("0.###")).ToArray())}] soft {body.bustSoftness:0.###} weight {body.bustWeight:0.###}";
 
         public static void RestoreUnticked(ChaFileBody loaded, ChaFileBody before, BodyPart ticked)
         {

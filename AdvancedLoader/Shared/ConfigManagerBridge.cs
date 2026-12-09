@@ -4,7 +4,6 @@ using HarmonyLib;
 
 namespace AdvancedLoader
 {
-    // For an "s" button next to a window's X: GUILayout.Button("s", GUILayout.Width(26))
     internal static class ConfigManagerBridge
     {
         private const string GUID = "com.bepis.bepinex.configurationmanager";

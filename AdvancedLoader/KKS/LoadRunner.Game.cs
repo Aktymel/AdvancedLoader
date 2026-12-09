@@ -138,7 +138,13 @@ namespace AdvancedLoader
                     try
                     {
                         reload = ReloadWait.Start(chaCtrl);
+#if DEBUG
+                        BreastWatch.Target = chaCtrl;
+#endif
+                        Diag.Log($"Load starts at frame {UnityEngine.Time.frameCount}");
                         load();
+                        if (options.Body && OtherPlugins.LoadsPlugin(options, card, OtherPlugins.PushupGUID)) PushupBridge.TakeLoadedBreasts(chaCtrl);
+                        Diag.Log($"Breast right after the load {BodyFaceParts.DescribeBreast(chaCtrl.chaFile.custom.body)}; {PushupBridge.Describe(chaCtrl)}");
                     }
                     finally
                     {
@@ -160,6 +166,10 @@ namespace AdvancedLoader
                 if (anyNative) KeepOutfitAccessoryGroups(chaCtrl, card, options, outfitContext, groupsBefore);
 
                 Diag.Log($"After the wait: {DescribeBody(chaCtrl)}");
+                Diag.Log($"Breast after the wait {BodyFaceParts.DescribeBreast(chaCtrl.chaFile.custom.body)}; {PushupBridge.Describe(chaCtrl)}");
+#if DEBUG
+                BreastWatch.Target = null;
+#endif
                 if (AbmxPresence.Available) Diag.Log($"Bonemod loaded: {AbmxBridge.DescribeAll(chaCtrl)}");
                 if (bonemodSnapshot != null) ApplyBonemod(chaCtrl, card, options, bonemodSnapshot, inStudio);
                 if (AbmxPresence.Available) Diag.Log($"Bonemod restored: {AbmxBridge.DescribeAll(chaCtrl)}");
@@ -553,7 +563,7 @@ namespace AdvancedLoader
             var allOn = window == null ? null : character ? window.btnChaLoadAllOn : window.btnCoordeLoadAllOn;
             var load = window == null ? null : character ? window.btnChaLoadLoad : window.btnCoordeLoadLoad;
             Diag.Log($"Load all {mode}: window {(window == null ? "missing" : window.fwType.ToString())}, all on {(allOn != null ? "found" : "missing")}, load {(load != null ? "found" : "missing")}");
-            if (allOn == null || load == null) return false;
+            if (load == null || (allOn == null && character)) return false;
 
             var toggles = character
 #if KK
@@ -563,7 +573,9 @@ namespace AdvancedLoader
 #endif
                 : new[] { window.tglCoordeLoadClothes, window.tglCoordeLoadAcs };
             restoreToggles = KeepToggles(toggles);
-            allOn.onClick.Invoke();
+            if (allOn != null) allOn.onClick.Invoke();
+            else
+                for (var i = 0; i < toggles.Length; i++) SetToggle(toggles, i, true);
             load.onClick.Invoke();
             return true;
         }

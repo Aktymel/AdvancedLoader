@@ -69,6 +69,7 @@ namespace AdvancedLoader
         private static readonly List<UnityEngine.Object> Owned = new List<UnityEngine.Object>();
         private static readonly Stack<GUISkin> Previous = new Stack<GUISkin>();
         private static Texture2D _dot;
+        private static GUIContent _settings;
 
         public static GUIStyle Header;
         public static GUIStyle Warning;
@@ -90,8 +91,30 @@ namespace AdvancedLoader
             get
             {
                 var theme = Theme == null ? WindowTheme.Dark : Theme.Value;
-                if (_skin == null || _built != theme) Build(theme);
-                return _skin;
+                var reason = _skin == null ? "not built" : _built != theme ? "theme changed" : _painted && !Intact() ? "textures lost" : null;
+                if (reason != null && Time.unscaledTime >= _retryAt) Rebuild(theme, reason);
+                return _skin != null ? _skin : GUI.skin;
+            }
+        }
+
+        private static bool _painted;
+        private static float _retryAt;
+
+        private static bool Intact() =>
+            _skin.window.normal.background != null && _skin.button.normal.background != null && _skin.toggle.normal.background != null && PanelWindow != null;
+
+        private static void Rebuild(WindowTheme theme, string reason)
+        {
+            try
+            {
+                Build(theme);
+                Diag.Log($"Theme {theme} built ({reason}), font {(_skin.font != null ? _skin.font.name : "none")}");
+            }
+            catch (Exception e)
+            {
+                _skin = null;
+                _retryAt = Time.unscaledTime + 1;
+                AdvancedLoaderPlugin.Logger.LogWarning("Window theme could not be built: " + e);
             }
         }
 
@@ -115,8 +138,38 @@ namespace AdvancedLoader
         // "s" and "X" at the right end of a row; true when X was clicked
         public static bool TitleButtons(string configSearch, bool close)
         {
-            if (ConfigManagerBridge.Available && GUILayout.Button("s", GUILayout.Width(26))) ConfigManagerBridge.Open(configSearch);
+            SettingsButton(configSearch);
             return close && GUILayout.Button("X", GUILayout.Width(26));
+        }
+
+        public static void SettingsButton(string configSearch)
+        {
+            if (!ConfigManagerBridge.Available) return;
+            if (_settings == null)
+            {
+                var skin = Skin;
+                _settings = new GUIContent(Own(CogTexture(32, skin.button.normal.textColor)), "Settings (F1)");
+            }
+            if (GUILayout.Button(_settings, SettingsStyle, GUILayout.Width(26))) ConfigManagerBridge.Open(configSearch);
+        }
+
+        private static GUIStyle _settingsStyle;
+        private static GUISkin _settingsStyleFor;
+
+        private static GUIStyle SettingsStyle
+        {
+            get
+            {
+                if (_settingsStyleFor == GUI.skin && _settingsStyle != null) return _settingsStyle;
+                _settingsStyleFor = GUI.skin;
+                var height = GUI.skin.button.CalcSize(new GUIContent("X")).y;
+                var inset = Mathf.Max(3, Mathf.RoundToInt((height - 14) / 2));
+                _settingsStyle = new GUIStyle(GUI.skin.button)
+                {
+                    fixedHeight = height, padding = new RectOffset(inset, inset, inset, inset), imagePosition = ImagePosition.ImageOnly
+                };
+                return _settingsStyle;
+            }
         }
 
         public static DotState StateOf(int on, int count) => on <= 0 ? DotState.None : on >= count ? DotState.All : DotState.Some;
@@ -166,11 +219,13 @@ namespace AdvancedLoader
                 if (obj != null) UnityEngine.Object.DestroyImmediate(obj);
             Owned.Clear();
             _dot = null;
+            _settings = null;
             _built = theme;
 
             var source = IMGUIUtils.SolidBackgroundGuiSkin;
             _skin = Own(UnityEngine.Object.Instantiate(source));
             Palettes.TryGetValue(theme, out var p);
+            _painted = p != null;
             if (p != null) Paint(_skin, p);
             Accent = p?.Accent ?? new Color(0.4f, 0.8f, 1f);
 
@@ -238,7 +293,7 @@ namespace AdvancedLoader
             SetText(skin.toggle, p.Text);
 
             var track = Rounded(Color.Lerp(p.Field, p.Box, 0.5f), Color.clear, r);
-            var thumb = Rounded(p.Button, p.Border, r);
+            var thumb = Rounded(Color.Lerp(p.Button, p.Check, 0.4f), p.Border, r);
             foreach (var style in new[] { skin.verticalScrollbar, skin.horizontalScrollbar })
                 SetBackgrounds(style, track, track, track, track, track, track, slices);
             foreach (var style in new[] { skin.verticalScrollbarThumb, skin.horizontalScrollbarThumb })
@@ -331,6 +386,30 @@ namespace AdvancedLoader
                     color = Color.Lerp(color, new Color(mark.Value.r, mark.Value.g, mark.Value.b, color.a), a);
                 }
                 tex.SetPixel(x, y + 2, color);
+            }
+            tex.Apply();
+            return tex;
+        }
+
+        private static Texture2D CogTexture(int size, Color color)
+        {
+            const int teeth = 8;
+            var tex = NewTexture(size);
+            var c = size / 2f;
+            var outer = size * 0.47f;
+            var body = size * 0.36f;
+            var hole = size * 0.15f;
+            for (var y = 0; y < size; y++)
+            for (var x = 0; x < size; x++)
+            {
+                var dx = x + 0.5f - c;
+                var dy = y + 0.5f - c;
+                var d = Mathf.Sqrt(dx * dx + dy * dy);
+                var angle = (Mathf.Atan2(dy, dx) / (2 * Mathf.PI) + 1f) * teeth % 1f;
+                var tooth = Mathf.Clamp01((0.5f - Mathf.Abs(angle - 0.5f)) * 4f - 0.4f);
+                var radius = Mathf.Lerp(body, outer, tooth);
+                var alpha = Mathf.Clamp01(radius - d + 0.5f) * Mathf.Clamp01(d - hole + 0.5f);
+                tex.SetPixel(x, y, new Color(color.r, color.g, color.b, color.a * alpha));
             }
             tex.Apply();
             return tex;

@@ -123,6 +123,7 @@ namespace AdvancedLoader
 #endif
         private static void KeepPluginDataFirstPostfix(ChaFileControl __instance)
         {
+            if (!ReadingCard && Parts?.Target == __instance) Diag.Log($"Breast first thing after the game load {BodyFaceParts.DescribeBreast(__instance.custom.body)}");
             if (!ReadingCard) LimitedCardData.CopyTo(__instance);
             KeepPluginData(__instance);
         }
@@ -159,7 +160,11 @@ namespace AdvancedLoader
             try
             {
                 if (body && _bodyBefore != null && target.custom.body != _bodyBefore)
+                {
+                    Diag.Log($"Breast from the card {BodyFaceParts.DescribeBreast(target.custom.body)}, before {BodyFaceParts.DescribeBreast(_bodyBefore)}");
                     BodyFaceParts.RestoreUnticked(target.custom.body, _bodyBefore, Parts.BodyParts);
+                    Diag.Log($"Breast after keeping unticked parts {BodyFaceParts.DescribeBreast(target.custom.body)}");
+                }
                 if (face && _faceBefore != null && target.custom.face != _faceBefore)
                     BodyFaceParts.RestoreUnticked(target.custom.face, _faceBefore, Parts.FaceParts);
                 if (hair && _hairBefore != null && target.custom.hair != _hairBefore)

@@ -71,15 +71,6 @@ namespace AdvancedLoader
             }
         }
 
-        public static RawImage CardImage
-        {
-            get
-            {
-                var list = Shown;
-                return list == null ? null : Traverse.Create(list).Field("imageChara").GetValue<RawImage>();
-            }
-        }
-
         public static Button LoadButton
         {
             get

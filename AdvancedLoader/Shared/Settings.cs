@@ -16,6 +16,7 @@ namespace AdvancedLoader
         public static ConfigEntry<bool> OpenAutomatically;
         public static ConfigEntry<bool> DockInMaker;
         public static ConfigEntry<bool> DockInStudio;
+        public static ConfigEntry<bool> DockedDynamic;
         public static ConfigEntry<KeyboardShortcut> WindowShortcut;
         private static ConfigEntry<string> _characterTicks;
         private static ConfigEntry<string> _clothesTicks;
@@ -28,6 +29,8 @@ namespace AdvancedLoader
             OpenAutomatically = config.Bind("General", "Open automatically", false, "Open Advanced load together with the game's load list, without clicking the Advanced load button.");
             DockInMaker = config.Bind("General", "Dock in maker", true, "Show Advanced load in place of the game's load options in the maker. Off: a free window.");
             DockInStudio = config.Bind("General", "Dock in Studio", true, "Show Advanced load under Studio's character and outfit lists, in place of their buttons. Off: a free window.");
+            DockedDynamic = config.Bind("General", "Docked window dynamic", true,
+                "Window grows dynamically when unable to fit, Studio minimizes the window.");
             WindowShortcut = config.Bind("General", "Open / close shortcut", KeyboardShortcut.Empty, "Opens or closes Advanced load wherever its button is shown.");
             GuiTheme.Bind(config);
 

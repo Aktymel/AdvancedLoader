@@ -7,7 +7,7 @@
     <DebugType>embedded</DebugType>
     <RootNamespace>AdvancedLoader</RootNamespace>
 
-    <Version>2.0.0</Version>
+    <Version>2.1.0</Version>
     <AssemblyTitle>Advanced Loader</AssemblyTitle>
     <Product>Advanced Loader</Product>
     <Description>Load chosen parts of character and clothes cards in the character maker</Description>
@@ -40,6 +40,6 @@
 
   <!-- Copies the built plugin into the game when its folder is set; turn off with -p:CopyToGame=false -->
   <Target Name="CopyToGame" AfterTargets="Build" Condition="'$(CopyToGame)' != 'false' And '$(GamePath)' != '' And Exists('$(GamePath)\BepInEx\plugins')">
-    <Copy SourceFiles="$(TargetPath)" DestinationFolder="$(GamePath)\BepInEx\plugins" />
+    <Copy SourceFiles="$(TargetPath)" DestinationFolder="$(GamePath)\BepInEx\plugins\my_plugins" />
   </Target>
 </Project>

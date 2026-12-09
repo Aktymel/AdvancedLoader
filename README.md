@@ -59,6 +59,7 @@ Copy the file for your game into `BepInEx\plugins`.
 
 ## Changelog
 
+- 2.1.0 — Nipples split from Breast, Pushup and docked window fixes.
 - 2.0.0 — Load all, Undo, Bonemod tab, Shape Editor and Blendshape Creator, new window.
 - 1.5.0 — Hair categories, AAM integration, ME fixes.
 - 1.4.2 — Bonemod in Studio character load fix.

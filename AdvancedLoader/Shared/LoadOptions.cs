@@ -96,7 +96,7 @@ namespace AdvancedLoader
             var values = new Dictionary<string, object>
             {
                 { "Face", Face }, { "Body", Body }, { "Hair", Hair }, { "Parameters", Parameters }, { "Clothes", Clothes },
-                { "FaceParts", (int)FaceParts }, { "BodyParts", (int)BodyParts }, { "ClothesParts", (int)ClothesParts }, { "HairParts", (int)HairParts },
+                { "FaceParts", (int)FaceParts }, { "BodyParts", (int)BodyParts }, { "NipplesSplit", true }, { "ClothesParts", (int)ClothesParts }, { "HairParts", (int)HairParts },
                 { "Accessories", (int)Accessories }, { "Placement", (int)Placement }, { "Shift", Shift },
 #if KKS || KK
                 { "OutfitSelection", (int)OutfitSelection }, { "OutfitPlacement", (int)OutfitPlacement }, { "OutfitShift", OutfitShift },
@@ -125,6 +125,10 @@ namespace AdvancedLoader
             Clothes = Read(values, "Clothes", Clothes);
             FaceParts = (FacePart)Read(values, "FaceParts", (int)FaceParts);
             BodyParts = (BodyPart)Read(values, "BodyParts", (int)BodyParts);
+#if KKS || KK
+            // Nipples were part of Breast before 2.1.0
+            if (values.ContainsKey("BodyParts") && !values.ContainsKey("NipplesSplit") && (BodyParts & BodyPart.Breast) != 0) BodyParts |= BodyPart.Nipples;
+#endif
             ClothesParts = (ClothesPart)Read(values, "ClothesParts", (int)ClothesParts);
             HairParts = (HairPart)Read(values, "HairParts", (int)HairParts);
             Accessories = (AccessoryMode)Read(values, "Accessories", (int)Accessories);

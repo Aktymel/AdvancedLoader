@@ -106,7 +106,10 @@ namespace AdvancedLoader
         private Rect _rect;
         private bool _placed;
         private string _placedAt;
-        private Vector2 _scroll;
+        private readonly Dictionary<Tab, Vector2> _scrolls = new Dictionary<Tab, Vector2>();
+        private float _windowHeight;
+        private float _tabsBottom;
+        private const float BottomRowHeight = 34;
         // Card slot -> character slot for the current options, refreshed every frame for the preview
         private Dictionary<int, int> _targets = new Dictionary<int, int>();
         private bool _targetsDirty = true;
@@ -118,6 +121,32 @@ namespace AdvancedLoader
         private int _bodyTab;
         private bool _docked;
         private bool _buttonsBelow;
+        private Rect _neededFor;
+        private float _neededHeight;
+        private float _neededWidth;
+        private bool _dockHovered;
+        private Rect _shownRect;
+        private float _fixedHeight;
+        private float _contentHeight;
+
+        private static float ScrollbarWidth
+        {
+            get
+            {
+                var bar = GUI.skin.verticalScrollbar;
+                return (bar.fixedWidth > 0 ? bar.fixedWidth : 16) + bar.margin.horizontal;
+            }
+        }
+        private string _dockSize;
+
+        [System.Diagnostics.Conditional("DEBUG")]
+        private void LogDockSize(Rect area, float screenBottom, Rect window)
+        {
+            var size = $"area {area} (GUI), screen bottom {screenBottom:0}, window {window.width:0}x{window.height:0}, needed {_neededWidth:0}x{_neededHeight:0}, content {_contentWidth:0}, scrollbar {ScrollbarWidth:0}, GUI scale {GUI.matrix.m11:0.##}";
+            if (size == _dockSize) return;
+            _dockSize = size;
+            Diag.Log("Dock size: " + size);
+        }
         private ChaControl _lastTarget;
         private float _contentWidth;
         private CardData _entriesCard;
@@ -375,10 +404,48 @@ namespace AdvancedLoader
             _docked = dock != null;
             if (_docked)
             {
-                var rect = GuiTheme.ScreenToGui(dock.Value);
+                var dockRect = GuiTheme.ScreenToGui(dock.Value);
+                var screenBottom = GuiTheme.ScreenToGui(new Rect(0, 0, 1, _panels.DockScreenHeight)).height;
+                if (dockRect != _neededFor)
+                {
+                    _neededFor = dockRect;
+                    _neededHeight = 0;
+                    _neededWidth = 0;
+                }
+                // Hover is taken from the Layout event so Layout and Repaint agree
+                var inside = _shownRect.Contains(Event.current.mousePosition) ||
+                             (_dockHovered && (GUIUtility.keyboardControl != 0 || Input.GetMouseButton(0)));
+                if (inside) _hoverSeen = Time.unscaledTime;
+                var dynamic = Settings.DockedDynamic.Value;
+                var hovered = dynamic ? inside || (_dockHovered && Time.unscaledTime - _hoverSeen < HoverDelay) : _panels.InStudio;
+                if (Event.current.type == EventType.Layout) _dockHovered = hovered;
+                if (_panels.InStudio && dynamic && !_dockHovered)
+                {
+                    var size = GUI.skin.button.CalcSize(CollapsedLabel);
+                    var collapsed = new Rect(dockRect.x, dockRect.y, Mathf.Min(dockRect.width, size.x + 24), 26);
+                    _shownRect = collapsed;
+                    GUI.Button(collapsed, CollapsedLabel);
+                    IMGUIUtils.EatInputInRect(collapsed);
+                    GuiTheme.End();
+                    return;
+                }
+                var height = Mathf.Max(dockRect.height, _neededHeight);
+                if (_dockHovered) height = Mathf.Max(height, Mathf.Min(screenBottom, _fixedHeight + _contentHeight + 1), _hoverHeight);
+                _hoverHeight = _dockHovered ? height : 0;
+                var width = Mathf.Max(dockRect.width, _neededWidth);
+                var bottom = _panels.InStudio ? screenBottom : Mathf.Min(dockRect.yMax, screenBottom);
+                var rect = new Rect(Mathf.Max(0, dockRect.xMax - width), Mathf.Max(0, Mathf.Min(dockRect.y, bottom - height)), width, height);
+                _shownRect = rect;
                 _buttonsBelow = _panels.DockButtonsBelow;
-                _contentWidth = rect.width - 30 - (_buttonsBelow ? 0 : ButtonColumnWidth + 8);
-                GUILayout.Window(WindowId, rect, DrawWindow, GUIContent.none, GuiTheme.PanelWindow, GUILayout.Width(rect.width), GUILayout.Height(rect.height));
+                _contentWidth = rect.width - GuiTheme.PanelWindow.padding.horizontal - ScrollbarWidth - 4 - (_buttonsBelow ? 0 : ButtonColumnWidth + 8);
+                _windowHeight = rect.height;
+                var shown = GUILayout.Window(WindowId, rect, DrawWindow, GUIContent.none, GuiTheme.PanelWindow, GUILayout.Width(rect.width), GUILayout.Height(rect.height));
+                if (Event.current.type == EventType.Repaint)
+                {
+                    if (shown.height > height + 0.5f) _neededHeight = Mathf.Ceil(shown.height);
+                    if (shown.width > width + 0.5f) _neededWidth = Mathf.Ceil(shown.width);
+                    LogDockSize(dockRect, screenBottom, shown);
+                }
                 IMGUIUtils.EatInputInRect(rect);
             }
             else
@@ -390,7 +457,8 @@ namespace AdvancedLoader
                     _placed = true;
                     _placedAt = _panels.Location;
                 }
-                _contentWidth = _rect.width - 40;
+                _contentWidth = _rect.width - GUI.skin.window.padding.horizontal - ScrollbarWidth - 4;
+                _windowHeight = _rect.height;
                 var title = _mode == LoadMode.Character ? "Advanced load: character" : "Advanced load: clothes";
                 _rect = GUILayout.Window(WindowId, _rect, DrawWindow, title);
             }
@@ -416,10 +484,18 @@ namespace AdvancedLoader
             }
 
             DrawTabs();
-            _scroll = GUILayout.BeginScrollView(_scroll, false, false, GUIStyle.none, GUI.skin.verticalScrollbar);
+            if (Event.current.type == EventType.Repaint) _tabsBottom = GUILayoutUtility.GetLastRect().yMax;
+            // Without a cap GUILayout grows the window past the screen instead of scrolling
+            var padding = (_docked ? GuiTheme.PanelWindow : GUI.skin.window).padding.bottom;
+            _fixedHeight = _tabsBottom + (column ? 0 : BottomRowHeight) + padding + 4;
+            var scrollHeight = Mathf.Max(40, _windowHeight - _fixedHeight);
+            var bar = !_docked || _dockHovered || !Settings.DockedDynamic.Value ? GUI.skin.verticalScrollbar : GUIStyle.none;
+            _scrolls.TryGetValue(_tab, out var scroll);
+            _scrolls[_tab] = GUILayout.BeginScrollView(scroll, false, false, GUIStyle.none, bar, GUILayout.MaxHeight(scrollHeight));
             GUILayout.BeginVertical(GUILayout.Width(_contentWidth));
             DrawTab(Options);
             GUILayout.EndVertical();
+            if (Event.current.type == EventType.Repaint) _contentHeight = GUILayoutUtility.GetLastRect().height;
             GUILayout.EndScrollView();
 
             if (column)
@@ -437,11 +513,7 @@ namespace AdvancedLoader
             }
             else if (_docked)
             {
-                GUILayout.BeginHorizontal();
-                DrawLoadButtons(GUILayout.Width(90), GUILayout.Height(26));
-                GUILayout.FlexibleSpace();
-                if (GuiTheme.TitleButtons(AdvancedLoaderPlugin.PluginName, true)) Close();
-                GUILayout.EndHorizontal();
+                DrawBar(id);
             }
             else
             {
@@ -456,6 +528,19 @@ namespace AdvancedLoader
         }
 
         private const float ButtonColumnWidth = 110;
+        private static readonly GUIContent CollapsedLabel = new GUIContent(AdvancedLoaderPlugin.PluginName);
+        private const float HoverDelay = 0.5f;
+        private float _hoverSeen;
+        private float _hoverHeight;
+
+        private void DrawBar(int id)
+        {
+            GUILayout.BeginHorizontal();
+            DrawLoadButtons(GUILayout.Width(90), GUILayout.Height(26));
+            GUILayout.FlexibleSpace();
+            if (GuiTheme.TitleButtons(AdvancedLoaderPlugin.PluginName, true)) Close();
+            GUILayout.EndHorizontal();
+        }
 
         private void DrawLoadButtons(GUILayoutOption width, GUILayoutOption loadHeight)
         {
